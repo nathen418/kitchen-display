@@ -85,7 +85,7 @@ def build(cfg):
     if cfg.get("lights"):
         views.append(lights_view(cfg["lights"], theme, background, cfg.get("all_off", True)))
     if cfg.get("spotify_entity"):
-        views.append(spotify_player.view(cfg["spotify_entity"]))
+        views.append(spotify_player.view(cfg["spotify_entity"], theme=theme, background=background))
     dash = {"title": cfg.get("title", "Kitchen"), "views": views}
     if cfg.get("kiosk_user"):
         # kiosk-mode (HACS): the panel's user keeps only the header with the view tabs.

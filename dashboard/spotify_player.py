@@ -9,7 +9,8 @@ active, so the controls are dimmed and ignore taps while nothing is playing.
 """
 
 GREEN = "#1DB954"
-# Glass-style themes often draw an edge on every card with ha-card::before; the player is flat.
+# Glass-style themes draw an edge on every card with ha-card::before; the player's own cards skip it
+# (the view background still follows the theme).
 FLAT = "ha-card::before, ha-card::after { display: none !important; }"
 IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
 
@@ -37,8 +38,11 @@ def _control(entity, icon, action, data=None, size=64, primary=False, active_js=
     }}
 
 
-def view(entity, title="Spotify", path="spotify"):
-    """A panel view holding the player for the given Spotify media_player entity."""
+def view(entity, title="Spotify", path="spotify", theme=None, background=None):
+    """A panel view holding the player for the given Spotify media_player entity.
+
+    The player is transparent, so the view's theme/background (e.g. a glass theme) shows through;
+    while something plays, a soft blurred copy of the album art tints it."""
     idle = IDLE_JS
     pos_js = ("(()=>{const a=entity.attributes;const d=a.media_duration||0;let p=a.media_position||0;"
               "if(entity.state==='playing'&&a.media_position_updated_at){"
@@ -56,14 +60,15 @@ def view(entity, title="Spotify", path="spotify"):
         "triggers_update": [entity],
         "custom_fields": {
             "bg": "[[[ const p=entity.attributes.entity_picture; return p ? `<div style=\"position:absolute;"
-                  "inset:-60px;background:url('${p}') center/cover;filter:blur(60px) brightness(.35) "
-                  "saturate(1.3)\"></div>` : ''; ]]]",
+                  "inset:0;background:url('${p}') center/cover;filter:blur(80px) brightness(.6) "
+                  "saturate(1.4);opacity:.45\"></div>` : ''; ]]]",
             "art": "[[[ const p=entity.attributes.entity_picture; return p ? `<img src=\"${p}\" "
                    "style=\"width:100%;height:100%;object-fit:cover;border-radius:12px;"
                    "box-shadow:0 20px 60px rgba(0,0,0,.6)\">` : `<div style=\"width:100%;height:100%;"
-                   "border-radius:12px;background:#282828;display:flex;align-items:center;"
+                   "border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);"
+                   "backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:flex;align-items:center;"
                    "justify-content:center\"><ha-icon icon=\"mdi:music-note\" "
-                   "style=\"--mdc-icon-size:120px;color:#535353\"></ha-icon></div>`; ]]]",
+                   "style=\"--mdc-icon-size:120px;color:rgba(255,255,255,.35)\"></ha-icon></div>`; ]]]",
             "title": f"[[[ return {idle} ? 'Nothing playing' : (entity.attributes.media_title || ''); ]]]",
             "artist": f"[[[ return {idle} ? '{hint}' : [entity.attributes.media_artist, "
                       "entity.attributes.media_album_name].filter(Boolean).join(' • '); ]]]",
@@ -119,7 +124,7 @@ def view(entity, title="Spotify", path="spotify"):
         },
         "styles": {
             "card": [{"height": "calc(100vh - var(--header-height, 56px))"}, {"border-radius": "0"},
-                     {"background": "#121212"}, {"border": "none"}, {"box-shadow": "none"},
+                     {"background": "transparent"}, {"border": "none"}, {"box-shadow": "none"},
                      {"overflow": "hidden"}, {"padding": "36px 48px"}, {"color": "#fff"},
                      {"backdrop-filter": "none"},
                      {"font-family": "'Helvetica Neue', Helvetica, Arial, sans-serif"}],
@@ -133,7 +138,8 @@ def view(entity, title="Spotify", path="spotify"):
                                              "'art device device browse browse browse' 'art . . . . .'"},
                      {"column-gap": "0"}, {"align-items": "center"}],
             "custom_fields": {
-                "bg": [{"position": "absolute"}, {"inset": "0"}, {"z-index": "-1"}, {"overflow": "hidden"}],
+                # cover the whole card (undo its 36px/48px padding) so the glow has no visible edges
+                "bg": [{"position": "absolute"}, {"inset": "-36px -48px"}, {"z-index": "-1"}, {"overflow": "hidden"}],
                 "art": [{"grid-area": "art"}, {"width": "min(56vh, 40vw)"}, {"height": "min(56vh, 40vw)"},
                         {"align-self": "center"}],
                 "title": [{"grid-area": "title"}, {"padding-left": "48px"}, {"justify-self": "start"},
@@ -161,5 +167,9 @@ def view(entity, title="Spotify", path="spotify"):
             },
         },
     }
-    # no view theme: a glass theme's card shading would fight the flat player look
-    return {"title": title, "path": path, "type": "panel", "cards": [card]}
+    v = {"title": title, "path": path, "type": "panel", "cards": [card]}
+    if theme:
+        v["theme"] = theme
+    if background:
+        v["background"] = background
+    return v

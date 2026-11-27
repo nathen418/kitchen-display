@@ -175,8 +175,9 @@ Notes:
   a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
 - The progress bar moves when Home Assistant receives an update from Spotify (at least every 30
   seconds and on every track change).
-- Glass-style themes draw an edge on every card; the Spotify tab turns that off for its own cards
-  and uses no view theme, so it stays flat and dark.
+- The Spotify tab uses the same `theme` and `background` as the other tabs: the player itself is
+  transparent, with a soft blurred copy of the album art over it while something plays. Glass-style
+  themes draw an edge on every card; the player turns that off for its own buttons.
 - Home Assistant's header bar follows the browser's selected theme (or the default theme set with
   the `frontend.set_theme` action), not the dashboard, so set the theme there if the panel's header
   should match.
