@@ -12,6 +12,19 @@ GREEN = "#1DB954"
 # Glass-style themes draw an edge on every card with ha-card::before; the player's own cards skip it
 # (the view background still follows the theme).
 FLAT = "ha-card::before, ha-card::after { display: none !important; }"
+BG_CSS = """
+.kd-bg { position: absolute; inset: -10%; background-position: center; background-size: cover;
+  filter: blur(80px) brightness(.6) saturate(1.4); opacity: .45;
+  animation: kd-drift 40s ease-in-out infinite alternate; }
+.kd-in { animation: kd-fade-in 4s ease forwards, kd-drift 40s ease-in-out infinite alternate; }
+.kd-out { animation: kd-fade-out 4s ease forwards; }
+@keyframes kd-fade-in { from { opacity: 0; } to { opacity: .45; } }
+@keyframes kd-prog { from { width: 0%; } to { width: 100%; } }
+@keyframes kd-fade-out { from { opacity: .45; } to { opacity: 0; } }
+@keyframes kd-drift { 0% { transform: scale(1.1) translate(0, 0) rotate(0deg); }
+  50% { transform: scale(1.3) translate(-4%, 3%) rotate(8deg); }
+  100% { transform: scale(1.15) translate(4%, -3%) rotate(-6deg); } }
+"""
 IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
 
 
@@ -54,14 +67,21 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
     card = {
         "type": "custom:button-card",
         "entity": entity,
-        "extra_styles": FLAT,
+        "extra_styles": FLAT + BG_CSS,
         "show_icon": False, "show_name": False, "show_state": False,
         "tap_action": {"action": "none"}, "hold_action": {"action": "none"},
         "triggers_update": [entity],
         "custom_fields": {
-            "bg": "[[[ const p=entity.attributes.entity_picture; return p ? `<div style=\"position:absolute;"
-                  "inset:0;background:url('${p}') center/cover;filter:blur(80px) brightness(.6) "
-                  "saturate(1.4);opacity:.45\"></div>` : ''; ]]]",
+            # Background glow: crossfades to the new track's art and drifts slowly while playing.
+            # The markup only changes when the track changes (keyed on the album art), so other
+            # updates (progress, volume, the proxy's rotating token) don't restart the fade. The previous art stays underneath
+            # while the new one fades in; when playback stops, the last art fades out.
+            "bg": "[[[ const p=entity.attributes.entity_picture||''; const key=p.replace(/([?&])token=[^&]*&?/,'$1');"
+                  " const m=(window.__kdBg=window.__kdBg||{cur:'',curUrl:'',prevUrl:''});"
+                  " if(m.cur!==key){ m.prevUrl=m.curUrl; m.cur=key; m.curUrl=p; }"
+                  " const layer=(u,cls)=>u?`<div class=\"kd-bg ${cls}\" style=\"background-image:url('${u}')\"></div>`:'';"
+                  " return p ? layer(m.prevUrl,'kd-prev')+layer(m.curUrl,'kd-in')"
+                  " : layer(m.prevUrl||m.curUrl,'kd-out'); ]]]",
             "art": "[[[ const p=entity.attributes.entity_picture; return p ? `<img src=\"${p}\" "
                    "style=\"width:100%;height:100%;object-fit:cover;border-radius:12px;"
                    "box-shadow:0 20px 60px rgba(0,0,0,.6)\">` : `<div style=\"width:100%;height:100%;"
@@ -75,7 +95,10 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
             "progress": f"[[[ if ({idle}) return ''; const d=entity.attributes.media_duration||0; "
                         f"const p={pos_js}; const f={fmt}; const pct=d?(p/d*100):0;"
                         " return `<div style=\"height:6px;border-radius:3px;background:rgba(255,255,255,.25);"
-                        f"overflow:hidden\"><div style=\"width:${{pct}}%;height:100%;background:{GREEN}\"></div>"
+                        f"overflow:hidden\"><div style=\"height:100%;background:{GREEN};width:${{pct}}%;"
+                        # while playing, the browser animates the bar to the end of the track at real speed
+                        # (negative delay = start at the current position); each update re-syncs it
+                        "${entity.state==='playing'&&d?`animation:kd-prog ${d}s linear ${-p}s 1 forwards`:''}\"></div>"
                         "</div><div style=\"display:flex;justify-content:space-between;margin-top:8px;"
                         "font-size:18px;color:rgba(255,255,255,.7)\"><span>${f(p)}</span>"
                         "<span>${f(d)}</span></div>`; ]]]",

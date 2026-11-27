@@ -173,8 +173,11 @@ Notes:
   pick a speaker under **Library & speakers** first, then **Browse media**. Phones can only be
   picked while the Spotify app is open on them; an always-on Spotify Connect speaker (for example
   a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
-- The progress bar moves when Home Assistant receives an update from Spotify (at least every 30
-  seconds and on every track change).
+- The progress bar is animated by the browser at real speed and re-synced on every update from
+  Spotify (at least every 30 seconds and on each track change); the elapsed-time text updates with
+  those Spotify updates.
+- The background is a blurred copy of the album art over the theme background: it crossfades to
+  the new art over a few seconds when the track changes and drifts slowly while playing.
 - The Spotify tab uses the same `theme` and `background` as the other tabs: the player itself is
   transparent, with a soft blurred copy of the album art over it while something plays. Glass-style
   themes draw an edge on every card; the player turns that off for its own buttons.
