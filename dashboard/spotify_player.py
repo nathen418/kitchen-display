@@ -12,6 +12,10 @@ GREEN = "#1DB954"
 # Glass-style themes draw an edge on every card with ha-card::before; the player's own cards skip it
 # (the view background still follows the theme).
 FLAT = "ha-card::before, ha-card::after { display: none !important; }"
+# Spotify takes ~2-3 s to confirm a command: the button visibly presses in so the tap feels registered
+PRESS = "ha-card { transition: transform .12s ease, filter .12s ease; } ha-card:active { transform: scale(.86); filter: brightness(.75); }"
+# Spotify refuses volume commands for iPhones/iPads (403 VOLUME_CONTROL_DISALLOW) though the entity offers them
+NO_VOLUME_JS = "/iphone|ipad/i.test(entity.attributes.source||'')"
 BG_CSS = """
 .kd-bg { position: absolute; inset: -10%; background-position: center; background-size: cover;
   filter: blur(80px) brightness(.6) saturate(1.4); opacity: .45;
@@ -20,8 +24,9 @@ BG_CSS = """
 .kd-out { animation: kd-fade-out 4s ease forwards; }
 @keyframes kd-fade-in { from { opacity: 0; } to { opacity: .45; } }
 @keyframes kd-prog { from { width: 0%; } to { width: 100%; } }
-.kd-t { animation-name: kd-count; animation-timing-function: linear; animation-fill-mode: forwards;
-  /* integer properties round: (s - 30) / 60 rounds to floor(s / 60) */
+.kd-t { animation-name: kd-count; animation-timing-function: linear; animation-fill-mode: both;
+  /* integer properties round to nearest: the count starts 0.5s late so --kd-s is the floored
+     elapsed time (elapsed + remaining = track length); (s - 30) / 60 rounds to floor(s / 60) */
   --kd-m: calc((var(--kd-s) - 30) / 60); --kd-ss: calc(var(--kd-s) - var(--kd-m) * 60);
   counter-reset: kdm var(--kd-m) kds var(--kd-ss); font-variant-numeric: tabular-nums; }
 .kd-t::after { content: counter(kdm) ":" counter(kds, decimal-leading-zero); }
@@ -42,13 +47,14 @@ REGISTER_JS = ("if(window.CSS&&CSS.registerProperty&&window.__kdProps!==2){windo
 IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
 
 
-def _control(entity, icon, action, data=None, size=64, primary=False, active_js=None):
-    """A round control button (nested button-card)."""
+def _control(entity, icon, action, data=None, size=64, primary=False, active_js=None, disabled_js=None):
+    """A round control button (nested button-card). Dimmed and untappable while idle (or disabled_js)."""
+    off = IDLE_JS + (f" || {disabled_js}" if disabled_js else "")
     color = (f"[[[ return {active_js} ? '{GREEN}' : 'rgba(255,255,255,.85)'; ]]]" if active_js
              else ("#000" if primary else "rgba(255,255,255,.9)"))
     return {"card": {
         "type": "custom:button-card", "entity": entity, "icon": icon, "show_name": False, "show_state": False,
-        "extra_styles": FLAT,
+        "extra_styles": FLAT + PRESS,
         "tap_action": {"action": "perform-action", "perform_action": action,
                        "target": {"entity_id": entity}, **({"data": data} if data else {})},
         "hold_action": {"action": "none"},
@@ -58,8 +64,8 @@ def _control(entity, icon, action, data=None, size=64, primary=False, active_js=
                      {"background": "#fff" if primary else "transparent"},
                      {"backdrop-filter": "none"}, {"-webkit-backdrop-filter": "none"},
                      # Spotify only accepts these while a device is active: dim + ignore taps when idle
-                     {"opacity": f"[[[ return {IDLE_JS} ? '.3' : '1'; ]]]"},
-                     {"pointer-events": f"[[[ return {IDLE_JS} ? 'none' : 'auto'; ]]]"}],
+                     {"opacity": f"[[[ return ({off}) ? '.3' : '1'; ]]]"},
+                     {"pointer-events": f"[[[ return ({off}) ? 'none' : 'auto'; ]]]"}],
             "icon": [{"width": f"{int(size * (0.55 if primary else 0.6))}px"}, {"color": color}],
         },
     }}
@@ -119,11 +125,12 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
                         # (needs CSS @property; otherwise plain text that updates with Spotify)
                         "${entity.state==='playing'&&d&&window.CSS&&CSS.registerProperty"
                         "?`<span class=\"kd-t\" style=\"--kd-dur:${Math.floor(d)};"
-                        "animation-duration:${d}s;animation-delay:${-p}s\"></span>`:`<span>${f(p)}</span>`}"
+                        "animation-duration:${d}s;animation-delay:${0.5-p}s\"></span>`:`<span>${f(p)}</span>`}"
                         # remaining time (counts down the same way)
                         "${entity.state==='playing'&&d&&window.CSS&&CSS.registerProperty"
                         "?`<span class=\"kd-t kd-r\" style=\"--kd-dur:${Math.floor(d)};"
-                        "animation-duration:${d}s;animation-delay:${-p}s\"></span>`:`<span>-${f(d-p)}</span>`}"
+                        "animation-duration:${d}s;animation-delay:${0.5-p}s\"></span>`"
+                        ":`<span>-${f(Math.floor(d)-Math.floor(p))}</span>`}"
                         "</div>`; ]]]",
             "shuffle": _control(entity, "mdi:shuffle-variant", "media_player.shuffle_set",
                                 {"shuffle": "[[[ return !entity.attributes.shuffle; ]]]"},
@@ -140,19 +147,22 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
                                active_js="(entity.attributes.repeat && entity.attributes.repeat!=='off')"),
             "voldown": _control(entity, "mdi:volume-minus", "media_player.volume_set",
                                 {"volume_level": "[[[ return Math.max(0, Math.round("
-                                                 "((entity.attributes.volume_level||0)-0.1)*100)/100); ]]]"}),
+                                                 "((entity.attributes.volume_level||0)-0.1)*100)/100); ]]]"},
+                                disabled_js=NO_VOLUME_JS),
             "vol": "[[[ const v=Math.round((entity.attributes.volume_level||0)*100);"
-                   " return `<div style=\"display:flex;align-items:center;gap:14px\"><div style=\"flex:1;"
+                   f" const dim={NO_VOLUME_JS};"
+                   " return `<div style=\"display:flex;align-items:center;gap:14px;opacity:${dim?.3:1}\"><div style=\"flex:1;"
                    "height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden\">"
                    "<div style=\"width:${v}%;height:100%;background:#fff\"></div></div>"
                    "<span style=\"font-size:18px;color:rgba(255,255,255,.7);min-width:3em\">${v}%</span>"
                    "</div>`; ]]]",
             "volup": _control(entity, "mdi:volume-plus", "media_player.volume_set",
                               {"volume_level": "[[[ return Math.min(1, Math.round("
-                                               "((entity.attributes.volume_level||0)+0.1)*100)/100); ]]]"}),
+                                               "((entity.attributes.volume_level||0)+0.1)*100)/100); ]]]"},
+                              disabled_js=NO_VOLUME_JS),
             "browse": {"card": {
                 "type": "custom:button-card", "entity": entity, "icon": "mdi:playlist-music",
-                "extra_styles": FLAT, "name": "Library & speakers", "show_state": False,
+                "extra_styles": FLAT + PRESS, "name": "Library & speakers", "show_state": False,
                 # more-info = speaker picker (always) + "Browse media" (once a Spotify device is active)
                 "tap_action": {"action": "more-info"}, "hold_action": {"action": "none"},
                 "styles": {"card": [{"background": GREEN}, {"border-radius": "40px"}, {"height": "64px"},
@@ -166,7 +176,8 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
             }},
             "device": f"[[[ const s=entity.attributes.source; return ({idle} || !s) ? '' : "
                       f"`<ha-icon icon=\"mdi:speaker\" style=\"--mdc-icon-size:22px;color:{GREEN};"
-                      f"margin-right:8px\"></ha-icon><span style=\"color:{GREEN}\">Playing on ${{s}}</span>`; ]]]",
+                      f"margin-right:8px;flex:none\"></ha-icon><span style=\"color:{GREEN};overflow:hidden;"
+                      f"text-overflow:ellipsis\">Playing on ${{s}}</span>`; ]]]",
         },
         "styles": {
             "card": [{"height": "calc(100vh - var(--header-height, 56px))"}, {"border-radius": "0"},
@@ -207,9 +218,11 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
                 "vol": [{"grid-area": "vol"}, {"width": "100%"}, {"margin-top": "26px"}],
                 "volup": [{"grid-area": "volup"}, {"justify-self": "center"}, {"margin-top": "26px"}],
                 "browse": [{"grid-area": "browse"}, {"justify-self": "end"}, {"margin-top": "28px"}],
-                "device": [{"grid-area": "device"}, {"padding-left": "48px"}, {"justify-self": "start"},
-                           {"align-self": "start"}, {"margin-top": "24px"}, {"font-size": "20px"},
-                           {"display": "flex"}, {"align-items": "center"}],
+                # stays left of the button: shortens with "..." instead of running underneath it
+                "device": [{"grid-area": "device"}, {"padding-left": "48px"}, {"justify-self": "stretch"},
+                           {"align-self": "center"}, {"margin-top": "28px"}, {"margin-right": "16px"},
+                           {"font-size": "20px"}, {"display": "flex"}, {"align-items": "center"},
+                           {"min-width": "0"}, {"overflow": "hidden"}, {"white-space": "nowrap"}],
             },
         },
     }

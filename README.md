@@ -173,6 +173,13 @@ Notes:
   pick a speaker under **Library & speakers** first, then **Browse media**. Phones can only be
   picked while the Spotify app is open on them; an always-on Spotify Connect speaker (for example
   a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
+- Commands from the panel take about 2-3 s to show (the Spotify integration confirms them with
+  Spotify first); buttons press in visibly when tapped. Changes made elsewhere (e.g. skipping on
+  your phone) show at the integration's next refresh, every 30 s; the optional
+  [`homeassistant/spotify-fast-refresh.yaml`](homeassistant/spotify-fast-refresh.yaml) automation
+  brings that down to about 5 s.
+- Spotify refuses volume commands for iPhones and iPads, so the volume row is dimmed while playing
+  on one of those; it works for speakers such as a Raspberry Pi running raspotify.
 - The progress bar is animated by the browser at real speed and re-synced on every update from
   Spotify (at least every 30 seconds and on each track change). The elapsed time (left) and the time
   remaining (right, e.g. `-1:44`) tick every second the same way (a CSS counter; browsers without `CSS.registerProperty` show it per Spotify update).
