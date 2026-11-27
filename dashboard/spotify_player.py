@@ -1,0 +1,165 @@
+"""Spotify tab: one full-screen custom:button-card styled like a car-style Spotify player.
+
+Left: album art. Right: title / artist, progress, big round controls, volume, "Playing on <device>"
+and a "Library & speakers" button. Background: the album art, blurred and darkened.
+
+Needs the custom:button-card frontend plugin (HACS) and the Home Assistant Spotify integration
+(Spotify Premium). The integration only accepts transport commands while a Spotify device is
+active, so the controls are dimmed and ignore taps while nothing is playing.
+"""
+
+GREEN = "#1DB954"
+# Glass-style themes often draw an edge on every card with ha-card::before; the player is flat.
+FLAT = "ha-card::before, ha-card::after { display: none !important; }"
+IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
+
+
+def _control(entity, icon, action, data=None, size=64, primary=False, active_js=None):
+    """A round control button (nested button-card)."""
+    color = (f"[[[ return {active_js} ? '{GREEN}' : 'rgba(255,255,255,.85)'; ]]]" if active_js
+             else ("#000" if primary else "rgba(255,255,255,.9)"))
+    return {"card": {
+        "type": "custom:button-card", "entity": entity, "icon": icon, "show_name": False, "show_state": False,
+        "extra_styles": FLAT,
+        "tap_action": {"action": "perform-action", "perform_action": action,
+                       "target": {"entity_id": entity}, **({"data": data} if data else {})},
+        "hold_action": {"action": "none"},
+        "styles": {
+            "card": [{"width": f"{size}px"}, {"height": f"{size}px"}, {"border-radius": "50%"},
+                     {"padding": "0"}, {"box-shadow": "none"}, {"border": "none"},
+                     {"background": "#fff" if primary else "transparent"},
+                     {"backdrop-filter": "none"}, {"-webkit-backdrop-filter": "none"},
+                     # Spotify only accepts these while a device is active: dim + ignore taps when idle
+                     {"opacity": f"[[[ return {IDLE_JS} ? '.3' : '1'; ]]]"},
+                     {"pointer-events": f"[[[ return {IDLE_JS} ? 'none' : 'auto'; ]]]"}],
+            "icon": [{"width": f"{int(size * (0.55 if primary else 0.6))}px"}, {"color": color}],
+        },
+    }}
+
+
+def view(entity, title="Spotify", path="spotify"):
+    """A panel view holding the player for the given Spotify media_player entity."""
+    idle = IDLE_JS
+    pos_js = ("(()=>{const a=entity.attributes;const d=a.media_duration||0;let p=a.media_position||0;"
+              "if(entity.state==='playing'&&a.media_position_updated_at){"
+              "p+=(Date.now()-Date.parse(a.media_position_updated_at))/1000;}"
+              "return Math.max(0,Math.min(d,p));})()")
+    fmt = "(s=>{s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');})"
+    hint = ("Tap Library & speakers and pick a speaker, then Browse media. "
+            "To use your phone, open the Spotify app on it first.")
+    card = {
+        "type": "custom:button-card",
+        "entity": entity,
+        "extra_styles": FLAT,
+        "show_icon": False, "show_name": False, "show_state": False,
+        "tap_action": {"action": "none"}, "hold_action": {"action": "none"},
+        "triggers_update": [entity],
+        "custom_fields": {
+            "bg": "[[[ const p=entity.attributes.entity_picture; return p ? `<div style=\"position:absolute;"
+                  "inset:-60px;background:url('${p}') center/cover;filter:blur(60px) brightness(.35) "
+                  "saturate(1.3)\"></div>` : ''; ]]]",
+            "art": "[[[ const p=entity.attributes.entity_picture; return p ? `<img src=\"${p}\" "
+                   "style=\"width:100%;height:100%;object-fit:cover;border-radius:12px;"
+                   "box-shadow:0 20px 60px rgba(0,0,0,.6)\">` : `<div style=\"width:100%;height:100%;"
+                   "border-radius:12px;background:#282828;display:flex;align-items:center;"
+                   "justify-content:center\"><ha-icon icon=\"mdi:music-note\" "
+                   "style=\"--mdc-icon-size:120px;color:#535353\"></ha-icon></div>`; ]]]",
+            "title": f"[[[ return {idle} ? 'Nothing playing' : (entity.attributes.media_title || ''); ]]]",
+            "artist": f"[[[ return {idle} ? '{hint}' : [entity.attributes.media_artist, "
+                      "entity.attributes.media_album_name].filter(Boolean).join(' • '); ]]]",
+            "progress": f"[[[ if ({idle}) return ''; const d=entity.attributes.media_duration||0; "
+                        f"const p={pos_js}; const f={fmt}; const pct=d?(p/d*100):0;"
+                        " return `<div style=\"height:6px;border-radius:3px;background:rgba(255,255,255,.25);"
+                        f"overflow:hidden\"><div style=\"width:${{pct}}%;height:100%;background:{GREEN}\"></div>"
+                        "</div><div style=\"display:flex;justify-content:space-between;margin-top:8px;"
+                        "font-size:18px;color:rgba(255,255,255,.7)\"><span>${f(p)}</span>"
+                        "<span>${f(d)}</span></div>`; ]]]",
+            "shuffle": _control(entity, "mdi:shuffle-variant", "media_player.shuffle_set",
+                                {"shuffle": "[[[ return !entity.attributes.shuffle; ]]]"},
+                                active_js="entity.attributes.shuffle"),
+            "prev": _control(entity, "mdi:skip-previous", "media_player.media_previous_track", size=80),
+            "play": _control(entity, "[[[ return entity.state==='playing' ? 'mdi:pause' : 'mdi:play'; ]]]",
+                             "media_player.media_play_pause", size=110, primary=True),
+            "next": _control(entity, "mdi:skip-next", "media_player.media_next_track", size=80),
+            "repeat": _control(entity, "[[[ return entity.attributes.repeat==='one' ? 'mdi:repeat-once' "
+                                       ": 'mdi:repeat'; ]]]",
+                               "media_player.repeat_set",
+                               {"repeat": "[[[ const r=entity.attributes.repeat; "
+                                          "return r==='off'?'all':(r==='all'?'one':'off'); ]]]"},
+                               active_js="(entity.attributes.repeat && entity.attributes.repeat!=='off')"),
+            "voldown": _control(entity, "mdi:volume-minus", "media_player.volume_set",
+                                {"volume_level": "[[[ return Math.max(0, Math.round("
+                                                 "((entity.attributes.volume_level||0)-0.1)*100)/100); ]]]"}),
+            "vol": "[[[ const v=Math.round((entity.attributes.volume_level||0)*100);"
+                   " return `<div style=\"display:flex;align-items:center;gap:14px\"><div style=\"flex:1;"
+                   "height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden\">"
+                   "<div style=\"width:${v}%;height:100%;background:#fff\"></div></div>"
+                   "<span style=\"font-size:18px;color:rgba(255,255,255,.7);min-width:3em\">${v}%</span>"
+                   "</div>`; ]]]",
+            "volup": _control(entity, "mdi:volume-plus", "media_player.volume_set",
+                              {"volume_level": "[[[ return Math.min(1, Math.round("
+                                               "((entity.attributes.volume_level||0)+0.1)*100)/100); ]]]"}),
+            "browse": {"card": {
+                "type": "custom:button-card", "entity": entity, "icon": "mdi:playlist-music",
+                "extra_styles": FLAT, "name": "Library & speakers", "show_state": False,
+                # more-info = speaker picker (always) + "Browse media" (once a Spotify device is active)
+                "tap_action": {"action": "more-info"}, "hold_action": {"action": "none"},
+                "styles": {"card": [{"background": GREEN}, {"border-radius": "40px"}, {"height": "64px"},
+                                    {"padding": "0 28px"}, {"border": "none"}, {"box-shadow": "none"},
+                                    {"backdrop-filter": "none"}, {"-webkit-backdrop-filter": "none"}],
+                           "grid": [{"grid-template-areas": "'i n'"}, {"grid-template-columns": "40px auto"},
+                                    {"column-gap": "12px"}],
+                           "icon": [{"width": "32px"}, {"color": "#000"}],
+                           "name": [{"color": "#000"}, {"font-size": "22px"}, {"font-weight": "700"},
+                                    {"overflow": "visible"}, {"text-overflow": "clip"}]},
+            }},
+            "device": f"[[[ const s=entity.attributes.source; return ({idle} || !s) ? '' : "
+                      f"`<ha-icon icon=\"mdi:speaker\" style=\"--mdc-icon-size:22px;color:{GREEN};"
+                      f"margin-right:8px\"></ha-icon><span style=\"color:{GREEN}\">Playing on ${{s}}</span>`; ]]]",
+        },
+        "styles": {
+            "card": [{"height": "calc(100vh - var(--header-height, 56px))"}, {"border-radius": "0"},
+                     {"background": "#121212"}, {"border": "none"}, {"box-shadow": "none"},
+                     {"overflow": "hidden"}, {"padding": "36px 48px"}, {"color": "#fff"},
+                     {"backdrop-filter": "none"},
+                     {"font-family": "'Helvetica Neue', Helvetica, Arial, sans-serif"}],
+            "grid": [{"position": "relative"}, {"z-index": "1"}, {"height": "100%"},
+                     {"grid-template-columns": "min(56vh, 40vw) repeat(5, 1fr)"},
+                     {"grid-template-rows": "1fr auto auto auto auto auto auto 1fr"},
+                     {"grid-template-areas": "'art . . . . .' 'art title title title title title' "
+                                             "'art artist artist artist artist artist' "
+                                             "'art progress progress progress progress progress' "
+                                             "'art shuffle prev play next repeat' 'art voldown vol vol vol volup' "
+                                             "'art device device browse browse browse' 'art . . . . .'"},
+                     {"column-gap": "0"}, {"align-items": "center"}],
+            "custom_fields": {
+                "bg": [{"position": "absolute"}, {"inset": "0"}, {"z-index": "-1"}, {"overflow": "hidden"}],
+                "art": [{"grid-area": "art"}, {"width": "min(56vh, 40vw)"}, {"height": "min(56vh, 40vw)"},
+                        {"align-self": "center"}],
+                "title": [{"grid-area": "title"}, {"padding-left": "48px"}, {"justify-self": "start"},
+                          {"text-align": "left"}, {"font-size": "48px"}, {"font-weight": "700"},
+                          {"line-height": "1.1"}, {"white-space": "normal"}, {"display": "-webkit-box"},
+                          {"-webkit-line-clamp": "2"}, {"-webkit-box-orient": "vertical"}, {"overflow": "hidden"}],
+                "artist": [{"grid-area": "artist"}, {"padding-left": "48px"}, {"justify-self": "start"},
+                           {"text-align": "left"}, {"font-size": "26px"}, {"color": "rgba(255,255,255,.7)"},
+                           {"margin": "10px 0 28px"}, {"white-space": "normal"}],
+                "progress": [{"grid-area": "progress"}, {"width": "calc(100% - 48px)"}, {"justify-self": "end"},
+                             {"margin-bottom": "18px"}],
+                "shuffle": [{"grid-area": "shuffle"}, {"justify-self": "center"}, {"margin-left": "48px"}],
+                "prev": [{"grid-area": "prev"}, {"justify-self": "center"}],
+                "play": [{"grid-area": "play"}, {"justify-self": "center"}],
+                "next": [{"grid-area": "next"}, {"justify-self": "center"}],
+                "repeat": [{"grid-area": "repeat"}, {"justify-self": "center"}],
+                "voldown": [{"grid-area": "voldown"}, {"justify-self": "center"}, {"margin-top": "26px"},
+                            {"margin-left": "48px"}],
+                "vol": [{"grid-area": "vol"}, {"width": "100%"}, {"margin-top": "26px"}],
+                "volup": [{"grid-area": "volup"}, {"justify-self": "center"}, {"margin-top": "26px"}],
+                "browse": [{"grid-area": "browse"}, {"justify-self": "end"}, {"margin-top": "28px"}],
+                "device": [{"grid-area": "device"}, {"padding-left": "48px"}, {"justify-self": "start"},
+                           {"align-self": "start"}, {"margin-top": "24px"}, {"font-size": "20px"},
+                           {"display": "flex"}, {"align-items": "center"}],
+            },
+        },
+    }
+    # no view theme: a glass theme's card shading would fight the flat player look
+    return {"title": title, "path": path, "type": "panel", "cards": [card]}

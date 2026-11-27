@@ -1,0 +1,38 @@
+{
+  "dashboard": {
+    "url_path": "kitchen-display",
+    "title": "Kitchen Display",
+    "icon": "mdi:tablet-dashboard",
+    "show_in_sidebar": false
+  },
+  "title": "Kitchen",
+  "recipes_url": "https://kitchen.example.com/",
+  "kiosk_user": "Kitchen Panel",
+  "theme": "Frosted Glass",
+  "background": {"opacity": 30, "alignment": "center", "size": "cover", "repeat": "repeat", "attachment": "fixed"},
+  "all_off": true,
+  "lights": [
+    {
+      "title": "Kitchen",
+      "icon": "mdi:countertop",
+      "group": "light.kitchen_lights",
+      "lights": [
+        {"entity": "light.kitchen_ceiling_1", "name": "Light 1"},
+        {"entity": "light.kitchen_ceiling_2", "name": "Light 2"},
+        {"entity": "light.kitchen_strip", "name": "Light strip", "icon": "mdi:led-strip-variant"},
+        {"entity": "light.kitchen_downlights", "name": "Down lights", "dimmable": false, "icon": "mdi:light-recessed"}
+      ]
+    },
+    {
+      "title": "Hallway",
+      "icon": "mdi:door",
+      "group": "light.hallway_lights",
+      "lights": [
+        {"entity": "light.hallway_lamp", "name": "Lamp", "icon": "mdi:lamp"},
+        {"entity": "light.hallway_1", "name": "Light 1"},
+        {"entity": "light.hallway_2", "name": "Light 2"}
+      ]
+    }
+  ],
+  "spotify_entity": "media_player.spotify_example"
+}

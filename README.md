@@ -119,6 +119,68 @@ with a Recipes view and a Lights view, and
 [`homeassistant/trusted-networks.yaml`](homeassistant/trusted-networks.yaml) for letting only the
 panel open it without logging in.
 
+## Panel dashboard
+
+[`dashboard/`](dashboard/) builds a complete touch dashboard for the panel, with three tabs in the
+header bar:
+
+- **Recipes**: this app, full screen (a Webpage card alone in a panel view).
+- **Lights**: one column per area of tall touch buttons (an "All <area>" group button, the
+  individual lights, and an "All off" button for every light on the page). Tap toggles; drag
+  across a dimmable light sets its brightness. Text and icons are sized to read across a kitchen.
+- **Spotify**: a full-screen player in the style of a car Spotify player: album art, the art
+  blurred as background, title / artist, a progress bar, big round controls (shuffle, previous,
+  play/pause, next, repeat), volume, the device it is playing on, and a **Library & speakers**
+  button that opens Home Assistant's player dialog (speaker picker and **Browse media** for
+  playlists, liked songs and so on).
+
+It is generated from a small JSON config, so your entity IDs and addresses stay out of the code:
+
+```sh
+cd dashboard
+cp config.example.json config.json      # config.json is git-ignored; edit it (see below)
+python generate.py config.json --print  # print the dashboard config (JSON is valid YAML)
+
+pip install websocket-client            # only needed for --apply
+HA_URL=https://homeassistant.example.com HA_TOKEN=<admin long-lived token> \
+  python generate.py config.json --apply   # create/update the dashboard in Home Assistant
+```
+
+With `--print`, paste the output into a dashboard's raw configuration editor instead
+(Edit dashboard > three dots > Raw configuration editor). Boot the panel to
+`https://homeassistant.example.com/<url_path>/recipes`.
+
+| Setting                | Meaning                                                                       |
+|------------------------|-------------------------------------------------------------------------------|
+| `dashboard`            | `url_path`, sidebar `title`, `icon`, `show_in_sidebar` (used by `--apply`)    |
+| `title`                | Dashboard title                                                               |
+| `recipes_url`          | Address of this app (must be allowed by its `FRAME_ANCESTORS`)                |
+| `kiosk_user`           | The panel user's display **name** (not username): gets the kiosk layout       |
+| `theme`, `background`  | View theme and background for Recipes / Lights (e.g. the same as your main dashboard) |
+| `lights`               | Areas: `title`, `icon`, optional `group` entity, and `lights` (`entity`, `name`, optional `icon`, `dimmable: false` for on/off lights) |
+| `all_off`              | Add the "All off" button (default `true`)                                     |
+| `spotify_entity`       | Spotify `media_player` entity; leave it out to skip the Spotify tab           |
+
+Frontend plugins it uses (HACS): [Bubble Card](https://github.com/Clooos/Bubble-Card) (Lights),
+[button-card](https://github.com/custom-cards/button-card) (Spotify) and
+[kiosk-mode](https://github.com/NemesisRE/kiosk-mode) (hides the sidebar, menu and search for the
+panel user; admins keep the normal UI, and `?disable_km` turns it off temporarily).
+
+Notes:
+
+- The Spotify tab needs Home Assistant's Spotify integration (Spotify Premium). Spotify only takes
+  commands while one of your devices is active, so the controls are dimmed until something plays:
+  pick a speaker under **Library & speakers** first, then **Browse media**. Phones can only be
+  picked while the Spotify app is open on them; an always-on Spotify Connect speaker (for example
+  a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
+- The progress bar moves when Home Assistant receives an update from Spotify (at least every 30
+  seconds and on every track change).
+- Glass-style themes draw an edge on every card; the Spotify tab turns that off for its own cards
+  and uses no view theme, so it stays flat and dark.
+- Home Assistant's header bar follows the browser's selected theme (or the default theme set with
+  the `frontend.set_theme` action), not the dashboard, so set the theme there if the panel's header
+  should match.
+
 ## Development
 
 The app is plain Python 3.13 with one dependency (`aiohttp`). To run it locally:
