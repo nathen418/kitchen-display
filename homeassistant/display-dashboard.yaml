@@ -1,0 +1,50 @@
+# Panel dashboard: Recipes (this app, embedded) + Lights, switched with the view tabs in the header.
+# Create a dashboard (Settings > Dashboards > Add dashboard > New dashboard from scratch), open it,
+# Edit dashboard > three dots > Raw configuration editor, and paste this. Boot the panel to
+#   https://homeassistant.example.com/<dashboard-url>/recipes
+#
+# - The app must allow your Home Assistant origin: FRAME_ANCESTORS=https://homeassistant.example.com
+# - kiosk_mode needs the kiosk-mode frontend plugin (HACS). user_settings matches the user's display
+#   NAME (not the username). The header stays so the Recipes / Lights tabs remain one tap away.
+#   Append ?disable_km to the URL to get the normal UI back temporarily.
+# - Keep the webpage card alone in a panel view: Home Assistant then sizes it to fill the screen.
+#   (In a vertical-stack it keeps its aspect ratio instead.) Avoid blur/backdrop-filter themes on
+#   that view's card: some browsers then don't paint the embedded page.
+kiosk_mode:
+  user_settings:
+    - users:
+        - Kitchen Panel
+      hide_sidebar: true
+      hide_menubutton: true
+      hide_search: true
+      hide_assistant: true
+      hide_overflow: true
+      block_context_menu: true
+title: Kitchen
+views:
+  - title: Recipes
+    path: recipes
+    type: panel
+    cards:
+      - type: iframe
+        url: https://kitchen.example.com/
+        aspect_ratio: 100%
+  - title: Lights
+    path: lights
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Kitchen
+            heading_style: title
+            icon: mdi:countertop
+          - type: tile
+            entity: light.kitchen_ceiling
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.kitchen_counter
+            features:
+              - type: light-brightness

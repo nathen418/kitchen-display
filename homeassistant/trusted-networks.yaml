@@ -1,0 +1,29 @@
+# Let ONLY the panel open Home Assistant without logging in (configuration.yaml, under homeassistant:).
+#
+# 1. Give the panel a fixed IP (DHCP reservation) and create a NON-admin Home Assistant user for it
+#    (Settings > People > Users; "Can only log in from the local network" on). Copy its user ID.
+# 2. Add the block below, then check the configuration and restart Home Assistant.
+#
+# Order matters: trusted_networks first (so the panel skips the login page), and keep
+# `type: homeassistant` listed - adding auth_providers disables every provider you don't list.
+#
+# IMPORTANT if Home Assistant sits behind a reverse proxy: trusted_networks is only as safe as the
+# client IP the proxy passes on. Many proxies (NPMplus included, by default) trust X-Forwarded-For
+# from every private range, so any device on your LAN can send "X-Forwarded-For: <panel IP>" and be
+# logged in as the panel user. Make the proxy use the real TCP peer for the Home Assistant host,
+# e.g. in that proxy host's custom nginx config:
+#     set_real_ip_from unix:;
+#     set_real_ip_from 127.0.0.0/8;
+#     set_real_ip_from ::1/128;
+# (a server-level set_real_ip_from replaces the inherited list). Then test it from another machine:
+#     curl -s https://homeassistant.example.com/auth/providers -H "X-Forwarded-For: 192.0.2.50"
+# must NOT list "trusted_networks".
+homeassistant:
+  auth_providers:
+    - type: trusted_networks
+      trusted_networks:
+        - 192.0.2.50/32                 # the panel
+      trusted_users:
+        192.0.2.50: PANEL_USER_ID       # user ID of the panel's non-admin user
+      allow_bypass_login: true          # one user for this IP -> logged in automatically
+    - type: homeassistant
