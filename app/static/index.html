@@ -14,6 +14,7 @@
         --accent: #c2562b;
         --done: #a8a196;
         --hl: #fff1e6;
+        --btn: #f1ebe2;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -25,6 +26,7 @@
           --accent: #f08a5d;
           --done: #6d665c;
           --hl: #3a2a20;
+          --btn: #2e2a24;
         }
       }
       * {
@@ -40,6 +42,7 @@
           -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         font-size: 21px;
         line-height: 1.4;
+        -webkit-tap-highlight-color: transparent;
       }
       #app {
         display: flex;
@@ -49,31 +52,72 @@
       header {
         display: flex;
         align-items: center;
-        padding: 14px 20px;
+        padding: 12px 16px 12px 20px;
         border-bottom: 1px solid var(--line);
         background: var(--card);
+        flex: none;
       }
       header img {
-        width: 92px;
-        height: 92px;
+        width: 88px;
+        height: 88px;
         object-fit: cover;
         border-radius: 10px;
         margin-right: 18px;
         flex: none;
       }
+      header .t {
+        flex: 1;
+        min-width: 0;
+      }
       header h1 {
         margin: 0;
-        font-size: 1.55em;
+        font-size: 1.5em;
         line-height: 1.15;
+      }
+      header.slim {
+        padding: 6px 12px 6px 16px;
+      }
+      header.slim h1 {
+        font-size: 1em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .meta {
         color: var(--muted);
         font-size: 0.85em;
         margin-top: 6px;
       }
+      header.slim .meta {
+        margin-top: 0;
+        font-size: 0.75em;
+      }
       .meta span {
         margin-right: 18px;
         white-space: nowrap;
+      }
+      .tools {
+        display: flex;
+        flex: none;
+        margin-left: 12px;
+      }
+      button {
+        font: inherit;
+        font-size: 0.8em;
+        color: var(--ink);
+        background: var(--btn);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        min-width: 56px;
+        min-height: 52px;
+        padding: 0 14px;
+        margin-left: 8px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
       }
       main {
         flex: 1;
@@ -149,6 +193,12 @@
       #steps li.done {
         color: var(--done);
       }
+      iframe.site {
+        flex: 1;
+        width: 100%;
+        border: 0;
+        background: #fff;
+      }
       .msg {
         flex: 1;
         display: flex;
@@ -164,6 +214,96 @@
         font-size: 1.3em;
         margin-bottom: 8px;
       }
+      .blocked {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        min-height: 0;
+      }
+      .blocked .info {
+        max-width: 520px;
+        margin-right: 36px;
+      }
+      .blocked .info img {
+        width: 100%;
+        max-height: 260px;
+        object-fit: cover;
+        border-radius: 12px;
+        margin-bottom: 14px;
+      }
+      .blocked .info h1 {
+        margin: 0 0 6px;
+        font-size: 1.4em;
+        line-height: 1.2;
+      }
+      .blocked .info p {
+        color: var(--muted);
+        margin: 8px 0;
+      }
+      .qr {
+        flex: none;
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.85em;
+      }
+      .qr img {
+        display: block;
+        width: 240px;
+        height: 240px;
+        border-radius: 12px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      #recent {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--bg);
+        display: none;
+        flex-direction: column;
+        z-index: 10;
+      }
+      #recent.open {
+        display: flex;
+      }
+      #recent .list {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 8px 16px 30px;
+      }
+      #recent .item {
+        display: flex;
+        align-items: center;
+        padding: 10px;
+        border-bottom: 1px solid var(--line);
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      #recent .item.sel {
+        background: var(--hl);
+      }
+      #recent .item img,
+      #recent .item .ph {
+        width: 64px;
+        height: 64px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin-right: 16px;
+        flex: none;
+        background: var(--btn);
+      }
+      #recent .item .n {
+        font-weight: 600;
+      }
+      #recent .item .s {
+        color: var(--muted);
+        font-size: 0.8em;
+      }
       @media (max-aspect-ratio: 1/1) {
         main {
           flex-direction: column;
@@ -174,6 +314,12 @@
           border-right: 0;
           border-bottom: 1px solid var(--line);
         }
+        .blocked {
+          flex-direction: column;
+        }
+        .blocked .info {
+          margin: 0 0 20px;
+        }
       }
     </style>
   </head>
@@ -181,12 +327,25 @@
     <div id="app">
       <div class="msg"><strong>Loading…</strong></div>
     </div>
+    <div id="recent">
+      <header>
+        <div class="t"><h1>Recent recipes</h1></div>
+        <div class="tools"><button data-act="close">Close</button></div>
+      </header>
+      <div class="list" id="recent-list"></div>
+    </div>
     <script>
       (function () {
         var POLL_MS = 4000,
-          currentId = null,
-          app = document.getElementById("app");
+          latest = null, // newest entry from the server
+          shown = null, // entry on screen (latest, or one picked from Recent)
+          pinned = false, // true while showing an older entry picked from Recent
+          tryFrame = {}, // entry ids the user asked to try embedding anyway
+          app = document.getElementById("app"),
+          recent = document.getElementById("recent"),
+          recentList = document.getElementById("recent-list");
 
+        // ---------- small helpers ----------
         function esc(s) {
           return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
             return {
@@ -198,24 +357,84 @@
             }[c];
           });
         }
+        function store(key, val) {
+          try {
+            if (val === undefined) return JSON.parse(localStorage.getItem(key));
+            localStorage.setItem(key, JSON.stringify(val));
+          } catch (e) {}
+          return null;
+        }
+        function get(url, cb) {
+          var x = new XMLHttpRequest();
+          x.open("GET", url + (url.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(), true);
+          x.timeout = 10000;
+          x.onload = function () {
+            var d = null;
+            if (x.status === 200) {
+              try {
+                d = JSON.parse(x.responseText);
+              } catch (e) {}
+            }
+            cb(d);
+          };
+          x.onerror = x.ontimeout = function () {
+            cb(null);
+          };
+          x.send();
+        }
+        function ago(iso) {
+          var t = Date.parse(iso || "");
+          if (isNaN(t)) return "";
+          var m = Math.round((Date.now() - t) / 60000);
+          if (m < 1) return "just now";
+          if (m < 60) return m + " min ago";
+          var h = Math.round(m / 60);
+          if (h < 24) return h + (h === 1 ? " hour ago" : " hours ago");
+          var d = Math.round(h / 24);
+          return d + (d === 1 ? " day ago" : " days ago");
+        }
+
+        // ---------- text size ----------
+        var scale = store("kd-scale") || 21;
+        function setScale(px) {
+          scale = Math.max(15, Math.min(32, px));
+          document.documentElement.style.fontSize = scale + "px";
+          store("kd-scale", scale);
+        }
+        setScale(scale);
+
+        // ---------- rendering ----------
+        function tools(withSize) {
+          var h = '<div class="tools">';
+          if (withSize)
+            h +=
+              '<button data-act="smaller" aria-label="Smaller text">A−</button>' +
+              '<button data-act="bigger" aria-label="Bigger text">A+</button>';
+          if (pinned) h += '<button class="primary" data-act="latest">Latest</button>';
+          h += '<button data-act="recent">Recent</button></div>';
+          return h;
+        }
 
         function message(title, text) {
           app.innerHTML =
-            '<div class="msg"><strong>' +
+            '<header class="slim"><div class="t"></div>' +
+            tools(false) +
+            '</header><div class="msg"><strong>' +
             esc(title) +
             "</strong><div>" +
             esc(text || "") +
             "</div></div>";
         }
 
-        function renderRecipe(r) {
-          var h = "<header>";
+        function renderRecipe(e) {
+          var r = e.recipe,
+            h = "<header>";
           if (r.image)
             h +=
               '<img src="' +
               esc(r.image) +
               '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">';
-          h += "<div><h1>" + esc(r.name) + '</h1><div class="meta">';
+          h += '<div class="t"><h1>' + esc(r.name) + '</h1><div class="meta">';
           if (r["yield"])
             h +=
               "<span>" +
@@ -225,10 +444,10 @@
           if (r.prep) h += "<span>Prep " + esc(r.prep) + "</span>";
           if (r.cook) h += "<span>Cook " + esc(r.cook) + "</span>";
           if (r.total) h += "<span>Total " + esc(r.total) + "</span>";
-          h += "<span>" + esc(r.site) + "</span></div></div></header><main>";
+          h += "<span>" + esc(r.site) + "</span></div></div>" + tools(true) + "</header><main>";
           h += '<section id="ing"><h2>Ingredients</h2><ul>';
           for (var i = 0; i < r.ingredients.length; i++)
-            h += "<li>" + esc(r.ingredients[i]) + "</li>";
+            h += '<li data-i="' + i + '">' + esc(r.ingredients[i]) + "</li>";
           h += '</ul></section><section id="steps"><h2>Steps</h2>';
           var n = 0;
           for (var s = 0; s < r.sections.length; s++) {
@@ -250,20 +469,85 @@
           }
           h += "</section></main>";
           app.innerHTML = h;
+          restoreProgress(e.id);
         }
 
-        // tap an ingredient to tick it off; tap a step to mark it as the current one
-        app.addEventListener("click", function (e) {
-          var li = e.target;
-          while (li && li !== app && li.tagName !== "LI") li = li.parentNode;
-          if (!li || li === app) return;
-          if (li.parentNode.parentNode.id === "ing") {
-            li.className = li.className === "done" ? "" : "done";
+        function renderSite(e) {
+          var p = e.page || {},
+            title = p.title || e.url,
+            site = p.site || "";
+          if (e.frame === "ok" || tryFrame[e.id]) {
+            app.innerHTML =
+              '<header class="slim"><div class="t"><h1>' +
+              esc(title) +
+              '</h1><div class="meta">' +
+              esc(site) +
+              "</div></div>" +
+              tools(false) +
+              '</header><iframe class="site" referrerpolicy="no-referrer" src="' +
+              esc(e.url) +
+              '"></iframe>';
             return;
           }
-          var items = app.querySelectorAll("#steps li"),
-            cur = +li.getAttribute("data-n");
-          var already = li.className === "cur";
+          var why =
+            e.frame === "blocked"
+              ? "This site doesn’t allow itself to be shown inside another page."
+              : "The site couldn’t be checked" + (e.error ? " (" + e.error + ")" : "") + ".";
+          var h =
+            '<header class="slim"><div class="t"><h1>' +
+            esc(site) +
+            "</h1></div>" +
+            tools(false) +
+            '</header><div class="blocked"><div class="info">';
+          if (p.image)
+            h +=
+              '<img src="' +
+              esc(p.image) +
+              '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">';
+          h +=
+            "<h1>" +
+            esc(title) +
+            "</h1><p>" +
+            esc(why) +
+            " Scan the code to open it on your phone.</p>";
+          if (e.frame !== "blocked") h += '<button data-act="try">Try showing it here</button>';
+          h +=
+            '</div><div class="qr"><img alt="QR code for the link" src="api/qr/' +
+            e.id +
+            '.svg">Open on your phone</div></div>';
+          app.innerHTML = h;
+        }
+
+        function render(e) {
+          shown = e;
+          if (!e || !e.url) {
+            message("No recipe yet", "Send one from the Kitchen dashboard in Home Assistant.");
+            return;
+          }
+          if (e.show === "recipe" && e.recipe) renderRecipe(e);
+          else renderSite(e);
+        }
+
+        // ---------- recipe progress (kept per entry on this device) ----------
+        function saveProgress() {
+          if (!shown || !shown.recipe) return;
+          var p = { i: [], c: 0 },
+            cur = 0,
+            lastDone = 0,
+            ing = app.querySelectorAll("#ing li"),
+            steps = app.querySelectorAll("#steps li");
+          for (var a = 0; a < ing.length; a++)
+            if (ing[a].className === "done") p.i.push(+ing[a].getAttribute("data-i"));
+          for (var b = 0; b < steps.length; b++) {
+            var n = +steps[b].getAttribute("data-n");
+            if (steps[b].className === "cur") cur = n;
+            else if (steps[b].className === "done") lastDone = Math.max(lastDone, n);
+          }
+          p.c = cur || -lastDone;
+          store("kd-p-" + shown.id, p);
+        }
+        function markSteps(cur, already) {
+          var items = app.querySelectorAll("#steps li");
           for (var k = 0; k < items.length; k++) {
             var m = +items[k].getAttribute("data-n");
             items[k].className = already
@@ -276,41 +560,122 @@
                   ? "cur"
                   : "";
           }
-        });
-
-        function apply(st) {
-          if (st.id === currentId) return;
-          currentId = st.id;
-          if (!st.url) {
-            message("No recipe yet", "Send one from Home Assistant.");
-            return;
-          }
-          if (st.show === "recipe" && st.recipe) {
-            renderRecipe(st.recipe);
-            return;
-          }
-          message("Opening recipe…", st.url);
-          window.location.replace(st.url);
+        }
+        function restoreProgress(id) {
+          var p = store("kd-p-" + id);
+          if (!p) return;
+          var ing = app.querySelectorAll("#ing li");
+          for (var a = 0; a < (p.i || []).length; a++)
+            if (ing[p.i[a]]) ing[p.i[a]].className = "done";
+          // c > 0: that step is current; c < 0: steps up to -c are done, none current
+          if (p.c > 0) markSteps(p.c, false);
+          else if (p.c < 0) markSteps(-p.c, true);
         }
 
+        // ---------- recent ----------
+        function openRecent() {
+          recent.className = "open";
+          recentList.innerHTML = '<div class="msg">Loading…</div>';
+          get("api/history", function (list) {
+            if (!list || !list.length) {
+              recentList.innerHTML = '<div class="msg">Nothing sent yet.</div>';
+              return;
+            }
+            var h = "";
+            for (var i = 0; i < list.length; i++) {
+              var it = list[i];
+              h +=
+                '<div class="item' +
+                (shown && shown.id === it.id ? " sel" : "") +
+                '" data-id="' +
+                it.id +
+                '">' +
+                (it.image
+                  ? '<img src="' +
+                    esc(it.image) +
+                    '" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'
+                  : '<div class="ph"></div>') +
+                '<div><div class="n">' +
+                esc(it.name) +
+                '</div><div class="s">' +
+                esc(it.site) +
+                (it.show === "recipe" ? "" : " · website") +
+                " · " +
+                esc(ago(it.updated)) +
+                (latest && latest.id === it.id ? " · latest" : "") +
+                "</div></div></div>";
+            }
+            recentList.innerHTML = h;
+          });
+        }
+        function pick(id) {
+          recent.className = "";
+          if (latest && latest.id === id) {
+            pinned = false;
+            render(latest);
+            return;
+          }
+          get("api/entry/" + id, function (e) {
+            if (!e) return;
+            pinned = true;
+            render(e);
+          });
+        }
+
+        // ---------- input ----------
+        function onTap(e) {
+          var el = e.target;
+          while (el && el !== document.body) {
+            var act = el.getAttribute && el.getAttribute("data-act");
+            if (act) {
+              if (act === "recent") openRecent();
+              else if (act === "close") recent.className = "";
+              else if (act === "latest") {
+                pinned = false;
+                render(latest);
+              } else if (act === "smaller") setScale(scale - 2);
+              else if (act === "bigger") setScale(scale + 2);
+              else if (act === "try" && shown) {
+                tryFrame[shown.id] = true;
+                render(shown);
+              }
+              return;
+            }
+            if (el.getAttribute && el.getAttribute("data-id") && el.parentNode === recentList) {
+              pick(+el.getAttribute("data-id"));
+              return;
+            }
+            if (el.tagName === "LI") break;
+            el = el.parentNode;
+          }
+          if (!el || el.tagName !== "LI") return;
+          // tap an ingredient to tick it off; tap a step to mark it as the current one
+          if (el.parentNode.parentNode.id === "ing") {
+            el.className = el.className === "done" ? "" : "done";
+          } else if (el.getAttribute("data-n")) {
+            markSteps(+el.getAttribute("data-n"), el.className === "cur");
+          }
+          saveProgress();
+        }
+        document.addEventListener("click", onTap);
+
+        // ---------- polling ----------
         function poll() {
-          var x = new XMLHttpRequest();
-          x.open("GET", "/api/current?t=" + Date.now(), true);
-          x.timeout = 10000;
-          x.onload = function () {
-            if (x.status === 200) {
-              try {
-                apply(JSON.parse(x.responseText));
-              } catch (e) {}
+          get("api/current", function (st) {
+            if (st) {
+              var isNew = !latest || st.id !== latest.id;
+              latest = st;
+              // a new link from Home Assistant always takes over the screen
+              if (isNew) {
+                pinned = false;
+                recent.className = "";
+                render(st);
+              }
+            } else if (!latest) {
+              message("Can’t reach the kitchen server", "Retrying…");
             }
             setTimeout(poll, POLL_MS);
-          };
-          x.onerror = x.ontimeout = function () {
-            if (currentId === null)
-              message("Can’t reach the kitchen server", "Retrying…");
-            setTimeout(poll, POLL_MS);
-          };
-          x.send();
+          });
         }
         poll();
       })();

@@ -1,5 +1,5 @@
 FROM python:3.13-slim
-RUN pip install --no-cache-dir aiohttp==3.12.15 \
+RUN pip install --no-cache-dir aiohttp==3.12.15 segno==1.6.6 \
  && useradd --system --uid 10080 --home-dir /app kitchen \
  && mkdir -p /data && chown kitchen /data
 WORKDIR /app
