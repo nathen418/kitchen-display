@@ -174,8 +174,8 @@ Notes:
   picked while the Spotify app is open on them; an always-on Spotify Connect speaker (for example
   a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
 - The progress bar is animated by the browser at real speed and re-synced on every update from
-  Spotify (at least every 30 seconds and on each track change). The elapsed time ticks every second
-  the same way (a CSS counter; browsers without `CSS.registerProperty` show it per Spotify update).
+  Spotify (at least every 30 seconds and on each track change). The elapsed time (left) and the time
+  remaining (right, e.g. `-1:44`) tick every second the same way (a CSS counter; browsers without `CSS.registerProperty` show it per Spotify update).
 - The background is a blurred copy of the album art over the theme background: it crossfades to
   the new art over a few seconds when the track changes and drifts slowly while playing.
 - The Spotify tab uses the same `theme` and `background` as the other tabs: the player itself is

@@ -25,6 +25,9 @@ BG_CSS = """
   --kd-m: calc((var(--kd-s) - 30) / 60); --kd-ss: calc(var(--kd-s) - var(--kd-m) * 60);
   counter-reset: kdm var(--kd-m) kds var(--kd-ss); font-variant-numeric: tabular-nums; }
 .kd-t::after { content: counter(kdm) ":" counter(kds, decimal-leading-zero); }
+.kd-r { --kd-r: calc(var(--kd-dur) - var(--kd-s)); --kd-rm: calc((var(--kd-r) - 30) / 60);
+  --kd-rs: calc(var(--kd-r) - var(--kd-rm) * 60); counter-reset: kdrm var(--kd-rm) kdrs var(--kd-rs); }
+.kd-r::after { content: "-" counter(kdrm) ":" counter(kdrs, decimal-leading-zero); }
 @keyframes kd-count { from { --kd-s: 0; } to { --kd-s: var(--kd-dur); } }
 @keyframes kd-fade-out { from { opacity: .45; } to { opacity: 0; } }
 @keyframes kd-drift { 0% { transform: scale(1.1) translate(0, 0) rotate(0deg); }
@@ -33,8 +36,8 @@ BG_CSS = """
 """
 # The elapsed-time counter animates integer custom properties. @property rules are ignored inside
 # shadow roots, so they are registered from JavaScript (document-wide, once).
-REGISTER_JS = ("if(window.CSS&&CSS.registerProperty&&!window.__kdProps){window.__kdProps=1;"
-               "['--kd-s','--kd-m','--kd-ss'].forEach(n=>{try{CSS.registerProperty({name:n,"
+REGISTER_JS = ("if(window.CSS&&CSS.registerProperty&&window.__kdProps!==2){window.__kdProps=2;"
+               "['--kd-s','--kd-m','--kd-ss','--kd-r','--kd-rm','--kd-rs'].forEach(n=>{try{CSS.registerProperty({name:n,"
                "syntax:'<integer>',inherits:false,initialValue:'0'})}catch(e){}});}")
 IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
 
@@ -117,7 +120,11 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
                         "${entity.state==='playing'&&d&&window.CSS&&CSS.registerProperty"
                         "?`<span class=\"kd-t\" style=\"--kd-dur:${Math.floor(d)};"
                         "animation-duration:${d}s;animation-delay:${-p}s\"></span>`:`<span>${f(p)}</span>`}"
-                        "<span>${f(d)}</span></div>`; ]]]",
+                        # remaining time (counts down the same way)
+                        "${entity.state==='playing'&&d&&window.CSS&&CSS.registerProperty"
+                        "?`<span class=\"kd-t kd-r\" style=\"--kd-dur:${Math.floor(d)};"
+                        "animation-duration:${d}s;animation-delay:${-p}s\"></span>`:`<span>-${f(d-p)}</span>`}"
+                        "</div>`; ]]]",
             "shuffle": _control(entity, "mdi:shuffle-variant", "media_player.shuffle_set",
                                 {"shuffle": "[[[ return !entity.attributes.shuffle; ]]]"},
                                 active_js="entity.attributes.shuffle"),
