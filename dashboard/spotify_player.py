@@ -20,11 +20,22 @@ BG_CSS = """
 .kd-out { animation: kd-fade-out 4s ease forwards; }
 @keyframes kd-fade-in { from { opacity: 0; } to { opacity: .45; } }
 @keyframes kd-prog { from { width: 0%; } to { width: 100%; } }
+.kd-t { animation-name: kd-count; animation-timing-function: linear; animation-fill-mode: forwards;
+  /* integer properties round: (s - 30) / 60 rounds to floor(s / 60) */
+  --kd-m: calc((var(--kd-s) - 30) / 60); --kd-ss: calc(var(--kd-s) - var(--kd-m) * 60);
+  counter-reset: kdm var(--kd-m) kds var(--kd-ss); font-variant-numeric: tabular-nums; }
+.kd-t::after { content: counter(kdm) ":" counter(kds, decimal-leading-zero); }
+@keyframes kd-count { from { --kd-s: 0; } to { --kd-s: var(--kd-dur); } }
 @keyframes kd-fade-out { from { opacity: .45; } to { opacity: 0; } }
 @keyframes kd-drift { 0% { transform: scale(1.1) translate(0, 0) rotate(0deg); }
   50% { transform: scale(1.3) translate(-4%, 3%) rotate(8deg); }
   100% { transform: scale(1.15) translate(4%, -3%) rotate(-6deg); } }
 """
+# The elapsed-time counter animates integer custom properties. @property rules are ignored inside
+# shadow roots, so they are registered from JavaScript (document-wide, once).
+REGISTER_JS = ("if(window.CSS&&CSS.registerProperty&&!window.__kdProps){window.__kdProps=1;"
+               "['--kd-s','--kd-m','--kd-ss'].forEach(n=>{try{CSS.registerProperty({name:n,"
+               "syntax:'<integer>',inherits:false,initialValue:'0'})}catch(e){}});}")
 IDLE_JS = "['idle','off','unavailable','unknown','standby'].includes(entity.state)"
 
 
@@ -92,7 +103,7 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
             "title": f"[[[ return {idle} ? 'Nothing playing' : (entity.attributes.media_title || ''); ]]]",
             "artist": f"[[[ return {idle} ? '{hint}' : [entity.attributes.media_artist, "
                       "entity.attributes.media_album_name].filter(Boolean).join(' • '); ]]]",
-            "progress": f"[[[ if ({idle}) return ''; const d=entity.attributes.media_duration||0; "
+            "progress": f"[[[ if ({idle}) return ''; {REGISTER_JS} const d=entity.attributes.media_duration||0; "
                         f"const p={pos_js}; const f={fmt}; const pct=d?(p/d*100):0;"
                         " return `<div style=\"height:6px;border-radius:3px;background:rgba(255,255,255,.25);"
                         f"overflow:hidden\"><div style=\"height:100%;background:{GREEN};width:${{pct}}%;"
@@ -100,7 +111,12 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
                         # (negative delay = start at the current position); each update re-syncs it
                         "${entity.state==='playing'&&d?`animation:kd-prog ${d}s linear ${-p}s 1 forwards`:''}\"></div>"
                         "</div><div style=\"display:flex;justify-content:space-between;margin-top:8px;"
-                        "font-size:18px;color:rgba(255,255,255,.7)\"><span>${f(p)}</span>"
+                        "font-size:18px;color:rgba(255,255,255,.7)\">"
+                        # elapsed time: while playing, a CSS counter ticks every second in the browser
+                        # (needs CSS @property; otherwise plain text that updates with Spotify)
+                        "${entity.state==='playing'&&d&&window.CSS&&CSS.registerProperty"
+                        "?`<span class=\"kd-t\" style=\"--kd-dur:${Math.floor(d)};"
+                        "animation-duration:${d}s;animation-delay:${-p}s\"></span>`:`<span>${f(p)}</span>`}"
                         "<span>${f(d)}</span></div>`; ]]]",
             "shuffle": _control(entity, "mdi:shuffle-variant", "media_player.shuffle_set",
                                 {"shuffle": "[[[ return !entity.attributes.shuffle; ]]]"},
