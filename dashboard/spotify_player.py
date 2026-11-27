@@ -71,8 +71,28 @@ def _control(entity, icon, action, data=None, size=64, primary=False, active_js=
     }}
 
 
-def view(entity, title="Spotify", path="spotify", theme=None, background=None):
+def _refresh_js(entity, seconds):
+    """JS run on every render: start (once per card) a timer that refreshes the Spotify entity while
+    this card is on screen. `this` is the button-card element; it is disconnected when the view
+    changes, which stops the timer."""
+    if not seconds:
+        return ""
+    return ("if(!this.__kdPoll){const card=this;card.__kdPoll=setInterval(()=>{"
+            "if(!card.isConnected){clearInterval(card.__kdPoll);card.__kdPoll=null;return;}"
+            "if(document.visibilityState!=='visible'||!card.getClientRects().length)return;"
+            f"const h=card._hass||card.hass;const st=h&&h.states['{entity}'];"
+            "if(!st||!['playing','paused'].includes(st.state))return;"
+            f"h.callService('homeassistant','update_entity',{{entity_id:'{entity}'}});"
+            f"}},{int(seconds * 1000)});}}")
+
+
+def view(entity, title="Spotify", path="spotify", theme=None, background=None, refresh_seconds=10):
     """A panel view holding the player for the given Spotify media_player entity.
+
+    While the view is on screen and Spotify is playing or paused, the card asks Home Assistant to
+    refresh the player every `refresh_seconds` (0 = off), so changes made elsewhere (e.g. on a phone)
+    show quickly; the integration itself only polls every 30 s. It stops when another tab is shown,
+    the page is hidden, or Spotify is idle.
 
     The player is transparent, so the view's theme/background (e.g. a glass theme) shows through;
     while something plays, a soft blurred copy of the album art tints it."""
@@ -96,7 +116,7 @@ def view(entity, title="Spotify", path="spotify", theme=None, background=None):
             # The markup only changes when the track changes (keyed on the album art), so other
             # updates (progress, volume, the proxy's rotating token) don't restart the fade. The previous art stays underneath
             # while the new one fades in; when playback stops, the last art fades out.
-            "bg": "[[[ const p=entity.attributes.entity_picture||''; const key=p.replace(/([?&])token=[^&]*&?/,'$1');"
+            "bg": f"[[[ {_refresh_js(entity, refresh_seconds)} const p=entity.attributes.entity_picture||''; const key=p.replace(/([?&])token=[^&]*&?/,'$1');"
                   " const m=(window.__kdBg=window.__kdBg||{cur:'',curUrl:'',prevUrl:''});"
                   " if(m.cur!==key){ m.prevUrl=m.curUrl; m.cur=key; m.curUrl=p; }"
                   " const layer=(u,cls)=>u?`<div class=\"kd-bg ${cls}\" style=\"background-image:url('${u}')\"></div>`:'';"

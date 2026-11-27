@@ -160,6 +160,7 @@ With `--print`, paste the output into a dashboard's raw configuration editor ins
 | `lights`               | Areas: `title`, `icon`, optional `group` entity, and `lights` (`entity`, `name`, optional `icon`, `dimmable: false` for on/off lights) |
 | `all_off`              | Add the "All off" button (default `true`)                                     |
 | `spotify_entity`       | Spotify `media_player` entity; leave it out to skip the Spotify tab           |
+| `spotify_refresh_seconds` | While the Spotify tab is open and playing/paused, refresh every N seconds (default `10`, `0` = off) |
 
 Frontend plugins it uses (HACS): [Bubble Card](https://github.com/Clooos/Bubble-Card) (Lights),
 [button-card](https://github.com/custom-cards/button-card) (Spotify) and
@@ -174,10 +175,13 @@ Notes:
   picked while the Spotify app is open on them; an always-on Spotify Connect speaker (for example
   a Raspberry Pi running raspotify, logged in with saved credentials) works every time.
 - Commands from the panel take about 2-3 s to show (the Spotify integration confirms them with
-  Spotify first); buttons press in visibly when tapped. Changes made elsewhere (e.g. skipping on
-  your phone) show at the integration's next refresh, every 30 s; the optional
-  [`homeassistant/spotify-fast-refresh.yaml`](homeassistant/spotify-fast-refresh.yaml) automation
-  brings that down to about 5 s.
+  Spotify first); buttons press in visibly when tapped. The integration itself only polls Spotify every
+  30 s, so while the Spotify tab is on screen and something is playing or paused, the card asks
+  Home Assistant to refresh the player every `spotify_refresh_seconds` (default 10): changes made
+  elsewhere (e.g. skipping on your phone) show within that time. This is a data refresh over the
+  existing connection, not a page reload, and it stops on the other tabs, when the page is hidden
+  and when Spotify is idle. Spotify publishes no request limit (it counts calls in a rolling
+  30-second window, per developer account in development mode), so keep it modest.
 - Spotify refuses volume commands for iPhones and iPads, so the volume row is dimmed while playing
   on one of those; it works for speakers such as a Raspberry Pi running raspotify.
 - The progress bar is animated by the browser at real speed and re-synced on every update from
